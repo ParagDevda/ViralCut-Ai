@@ -1,51 +1,99 @@
 # ViralCut AI
 
-ViralCut AI is planned as a modular application for analyzing authorized videos, selecting context-complete short moments, and preparing vertical clips with synchronized captions and relevant metadata. The first version is designed for human review and download; publishing is out of scope.
+ViralCut AI turns authorized long-form video into short vertical clips for review and download. The current MVP includes a FastAPI backend, SQLite project storage, a React/Tailwind dashboard, local FFmpeg rendering, optional local speech transcription, a rule-based editorial selector, metadata/report generation, and an opt-in Reap Automation API adapter.
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-    A[YouTube URL or local video] --> B[Video Input Module]
-    B --> C[Video Analyzer]
-    C --> D[Speech Transcription]
-    D --> E[AI Selection]
-    E --> F[Best Moments Finder]
-    F --> G[Editing Adapter]
-    G -. optional, inspect live tools .-> H[Reap MCP]
-    G --> I[Local FFmpeg fallback]
-    H --> J[Clip, caption, reframing operations]
-    I --> J
-    J --> K[Metadata AI]
-    K --> L[Titles, description, hashtags, hook]
-    L --> M[Validated final output + report]
-    M --> N[Human review and download]
-    N -. later, official APIs only .-> O[YouTube Shorts / Instagram Reels / TikTok]
+    A[YouTube URL or local upload] --> B[Input validation and FFprobe]
+    B --> C{Processing choice}
+    C -->|Local upload| D[Local Whisper transcription]
+    D --> E[Contextual candidate scoring]
+    E --> F[Face-aware crop + FFmpeg captions]
+    C -->|Reap API, explicit consent| G[Reap clipping / captions / reframing]
+    F --> H[Metadata + SRT + report]
+    G --> H
+    H --> I[SQLite project and clip records]
+    I --> J[React dashboard: preview, approve/reject, download]
+    J -. future, official platform APIs .-> K[YouTube Shorts / Instagram Reels / TikTok]
 ```
 
-The backend will separate video input, transcription, analysis and clip selection, editing, subtitle generation, metadata generation, export management, and future publishing adapters. FastAPI will expose the API, SQLite will store project state, and a job layer will handle long-running processing. The React/Tailwind frontend will show dashboard status, project configuration, real processing progress, and clip review controls. Reap MCP is optional: its capabilities must be verified from the connected tool documentation before integration; FFmpeg provides the local processing path where practical.
+Codex’s Reap MCP OAuth is for agent tools. The application backend uses Reap’s separate REST API key, stored only in the local `.env`. The Reap mode stays disabled until that key is configured and each project explicitly authorizes external processing. The default local path makes no third-party processing calls. The API follows Reap’s official upload, create-clips, status, and results workflow; it does not publish content.
 
-## Planned repository layout
+## Requirements
 
-- `frontend/` — React and Tailwind dashboard (Phase 7).
-- `backend/app/` — FastAPI APIs, schemas, models, utilities, and modular services.
-- `backend/tests/` — focused backend tests.
-- `Input/` — optional user-managed source files; do not commit media.
-- `Output/` — generated project exports; do not commit media.
-- `Assets/` — configurable brand assets.
-- `Metadata/`, `Reports/` — generated metadata and processing reports.
-- `docs/` — architecture and development roadmap.
+- Windows, macOS, or Linux
+- Python 3.12+
+- Node.js 20+
+- FFmpeg and FFprobe on `PATH`
+- Network access for dependency installation and the first local Whisper model download
+- Reap is optional. Its API requires an API key and an active plan; calls may use plan/media credits.
 
-## Environment prerequisites
+## Install
 
-Detected in the current Windows environment: Python 3.12.3, Node.js 24.14.0, npm 11.19.1, FFmpeg/FFprobe 9.1, and Git 2.44.0. Backend and frontend application dependencies have not been installed yet. Reap MCP is registered in the user-level Codex configuration, and the interactive OAuth login completed on 2026-11-28. This chat session has not refreshed its MCP tool catalog; restart Codex or open a fresh session to load and inspect the Reap tools. No Reap credentials are stored in this repository.
+From the repository root in PowerShell:
 
-## Setup
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r backend\requirements-dev.txt
+python -m pip install -r backend\requirements-ai.txt
+npm --prefix frontend install
+Copy-Item .env.example .env
+```
 
-Phase 1 establishes the structure and documentation only. There is no runnable application or dependency manifest yet. After the backend and frontend phases add their manifests, their setup and run commands will be documented here. Do not put real secrets in `.env.example`; create a local `.env` from it when configuration is introduced.
+The AI requirements install `faster-whisper` and OpenCV for local speech recognition and face-aware framing. The multilingual `base` model downloads from the model registry the first time a local job runs; set `WHISPER_MODEL` in `.env` to `tiny`, `base`, `small`, or another Faster Whisper model size if you want to change the local model. No paid model API is used by the local path.
 
-## Safety and scope
+To use Reap’s backend API, create an API key in Reap’s **Settings → API Keys** and add it to `.env` as `REAP_API_KEY=...`. Do not paste it into chat or commit `.env`. Reap MCP OAuth does not substitute for this API key. See [Reap API authentication](https://docs.reap.video/api-reference/2_authentication). Reap processes YouTube URLs directly; local files sent to Reap are uploaded to the service only after the user checks the project consent box.
 
-Use only authorized sources. Do not circumvent access controls or download copyrighted videos without authorization. Keep source media unchanged. The initial version generates downloadable assets and metadata for review; it does not publish, schedule, or alter public content. Never claim engagement scores predict virality.
+## Run
 
+Start the backend from the repository root:
 
+```powershell
+python -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
+```
+
+In a second terminal, start the frontend:
+
+```powershell
+npm --prefix frontend run dev
+```
+
+Open <http://127.0.0.1:5173>. The API is available at <http://127.0.0.1:8000/api/health>; interactive API docs are at <http://127.0.0.1:8000/docs>.
+
+## Local workflow and known limitations
+
+- Local processing accepts common FFmpeg formats, keeps the original under `Input/`, transcribes on the device, ranks complete transcript windows, writes SRT captions, and renders 1080x1920 MP4 clips.
+- Local moment selection uses transparent editorial heuristics over the transcript. It does not claim to predict virality. Reap mode uses Reap’s AI selection and may include Reap’s own estimate.
+- Local transcription requires the optional AI dependencies. The first run needs network access to fetch the selected model; later inference runs locally.
+- Face-aware crop uses OpenCV face detection when available and falls back to center crop. Local renders apply the configured brand name and caption colors. Logo image, intro and outro settings are retained for future support but are not applied yet.
+- The job queue is process-local for this MVP. Restarting the API marks interrupted jobs failed so they can be retried. For production, move jobs to a durable queue and add authentication, user isolation, rate limits, retention controls, and managed storage.
+- Publishing and scheduling are deliberately not implemented. Review and download clips first.
+
+## Project outputs
+
+Each processed project is written under `Output/<project>/`:
+
+- `Clip_01.mp4`, `Clip_02.mp4`, …
+- `captions_01.srt`, `captions_02.srt`, … (local mode)
+- `transcript.json` (local mode)
+- `metadata.json`
+- `report.txt`
+
+SQLite lives under `Metadata/`; a report copy lives under `Reports/`. Generated media, databases, local secrets, Python environments, and frontend dependencies are ignored by Git.
+
+## Verify
+
+```powershell
+python -m pytest backend\tests -q
+npm --prefix frontend run build
+```
+
+The backend tests cover URL/file validation, SQLite/API creation, selection and subtitle helpers, and an FFmpeg vertical-render smoke test. They do not call Reap or require a Reap API key.
+
+## Roadmap and commits
+
+See [docs/ROADMAP.md](docs/ROADMAP.md). Keep Git checkpoints grouped by completed phase. Never commit `.env`, API keys, source footage, generated clips, or local databases.
