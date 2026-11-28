@@ -38,7 +38,7 @@ The backend will separate video input, transcription, analysis and clip selectio
 
 ## Environment prerequisites
 
-Detected in the current Windows environment: Python 3.12.3, Node.js 24.14.0, npm 11.19.1, FFmpeg/FFprobe 9.1, and Git 2.44.0. Backend and frontend application dependencies have not been installed yet. Reap MCP is not exposed to this session.
+Detected in the current Windows environment: Python 3.12.3, Node.js 24.14.0, npm 11.19.1, FFmpeg/FFprobe 9.1, and Git 2.44.0. Backend and frontend application dependencies have not been installed yet. Reap MCP is registered in the user-level Codex configuration, and the interactive OAuth login completed on 2026-11-28. This chat session has not refreshed its MCP tool catalog; restart Codex or open a fresh session to load and inspect the Reap tools. No Reap credentials are stored in this repository.
 
 ## Setup
 
@@ -47,4 +47,5 @@ Phase 1 establishes the structure and documentation only. There is no runnable a
 ## Safety and scope
 
 Use only authorized sources. Do not circumvent access controls or download copyrighted videos without authorization. Keep source media unchanged. The initial version generates downloadable assets and metadata for review; it does not publish, schedule, or alter public content. Never claim engagement scores predict virality.
+
 

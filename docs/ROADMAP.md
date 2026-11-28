@@ -45,6 +45,7 @@
 
 ## Current environment notes
 - Windows 10 (PowerShell 7.6.9), Python 3.12.3, Node.js 24.14.0, npm 11.19.1, FFmpeg/FFprobe 9.1, Git 2.44.0.
-- No Reap MCP tools were exposed in the current Codex session. Integration capabilities remain unverified.
+- The official Reap MCP endpoint is registered in user-level Codex configuration and OAuth login completed on 2026-11-28. The current chat tool catalog did not refresh; load a fresh Codex session to inspect the actual tools and schemas before integrating them. Credentials remain outside the repository.
 - Phase 1 creates scaffolding and docs only; application dependencies and run commands will be added in later phases.
+
 
